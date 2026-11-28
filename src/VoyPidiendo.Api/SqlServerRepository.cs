@@ -209,18 +209,22 @@ public sealed class SqlServerRepository(TenantContext tenant)
         }
         var items = pedido.Items.Where(i => !unchanged.Contains((i.ProductoCodigo, i.Precio))).ToArray();
         if (items.Length == 0) return;
-        await using var cmd = new SqlCommand("""
-            SELECT a.CODART, a.PRECIO FROM dbo.VW_APP_ARTICULOS a
-            JOIN OPENJSON(@codigos) WITH (Codigo int '$') c ON c.Codigo=TRY_CONVERT(int,a.CODART)
-            WHERE a.ORGANIZACION=@org AND a.ESTADO='A' AND a.PRECIO IS NOT NULL
-            """, cn, tx);
-        cmd.Parameters.Add("@org", SqlDbType.Int).Value = pedido.Organizacion;
-        cmd.Parameters.Add("@codigos", SqlDbType.NVarChar, -1).Value =
-            System.Text.Json.JsonSerializer.Serialize(items.Select(i => i.ProductoCodigo).Distinct());
         var prices = new Dictionary<int, decimal>();
-        await using (var rows = await cmd.ExecuteReaderAsync(ct))
+        foreach (var batch in items.Select(i => i.ProductoCodigo).Distinct().Chunk(500))
+        {
+            var names = batch.Select((_, index) => $"@art{index}").ToArray();
+            await using var cmd = new SqlCommand($"""
+                SELECT a.CODART, a.PRECIO FROM dbo.VW_APP_ARTICULOS a
+                WHERE a.ORGANIZACION=@org AND UPPER(LTRIM(RTRIM(ISNULL(a.ESTADO,''))))='A'
+                  AND a.PRECIO IS NOT NULL AND a.CODART IN ({string.Join(",", names)})
+                """, cn, tx);
+            cmd.Parameters.Add("@org", SqlDbType.Int).Value = pedido.Organizacion;
+            for (var i = 0; i < batch.Length; i++)
+                cmd.Parameters.Add(names[i], SqlDbType.Int).Value = batch[i];
+            await using var rows = await cmd.ExecuteReaderAsync(ct);
             while (await rows.ReadAsync(ct))
                 prices[Convert.ToInt32(rows.GetValue(0))] = Convert.ToDecimal(rows.GetValue(1));
+        }
         var fraction = tenant.VariacionPrecioPct / 100m;
         foreach (var item in items)
         {
