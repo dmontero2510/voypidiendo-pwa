@@ -108,7 +108,7 @@ app.MapGet("/manifest.webmanifest", (TenantContext tenant) => Results.Json(new
 app.MapGet("/api/configuracion/empresa", (TenantContext tenant) => Results.Ok(new TenantPublicConfig(
     tenant.Id, tenant.Nombre, tenant.Titulo, tenant.Subtitulo, tenant.Logo,
     tenant.ColorPrincipal, tenant.ColorSecundario, tenant.Funciones,
-    tenant.PercepIibb, tenant.Subtotales))).AllowAnonymous();
+    tenant.PercepIibb, tenant.Subtotales, tenant.VariacionPrecioPct))).AllowAnonymous();
 
 app.MapGet("/api/version", () => Results.Ok(new
 {
@@ -296,7 +296,9 @@ app.MapPut("/api/pedidos/{organizacion:int}/{prefijo:int}/{remito:int}/{clienteC
         return Results.BadRequest(new { mensaje = "El pedido debe tener al menos un artículo." });
     if (pedido.Items.Any(x => x.Cantidad <= 0 || x.Precio < 0 || x.ProductoCodigo <= 0 || string.IsNullOrWhiteSpace(x.Descripcion)))
         return Results.BadRequest(new { mensaje = "Hay renglones inválidos." });
-    var result = await db.UpdateOrderAsync(organizacion, prefijo, remito, clienteCodigo, vendedor, pedido, ct);
+    (string Status, PedidoResponse? Pedido) result;
+    try { result = await db.UpdateOrderAsync(organizacion, prefijo, remito, clienteCodigo, vendedor, pedido, ct); }
+    catch (OrderPriceException ex) { return Results.BadRequest(new { mensaje = ex.Message }); }
     return result.Status switch
     {
         "ok" => Results.Ok(result.Pedido),
@@ -368,8 +370,8 @@ app.MapPost("/api/pedidos", async (PedidoRequest pedido, ClaimsPrincipal user, S
     if (pedido.IdOrigenApp?.Length > 50)
         return Results.BadRequest(new { error = "Identificador de origen inválido" });
 
-    var result = await db.SaveOrderAsync(pedido, ct);
-    return Results.Ok(result);
+    try { return Results.Ok(await db.SaveOrderAsync(pedido, ct)); }
+    catch (OrderPriceException ex) { return Results.BadRequest(new { mensaje = ex.Message }); }
 }).RequireAuthorization(policy => policy.RequireRole("V"));
 
 app.Run();

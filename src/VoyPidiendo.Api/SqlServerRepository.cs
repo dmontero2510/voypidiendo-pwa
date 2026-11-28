@@ -192,6 +192,48 @@ public sealed class SqlServerRepository(TenantContext tenant)
         return new(DateTimeOffset.UtcNow, clientes, productos);
     }
 
+    private async Task ValidateOrderPricesAsync(SqlConnection cn, SqlTransaction tx, PedidoRequest pedido, CancellationToken ct, int? prefijo = null, int? remito = null)
+    {
+        var unchanged = new HashSet<(int, decimal)>();
+        if (remito.HasValue)
+        {
+            await using var previous = new SqlCommand("""
+                SELECT COD_ARTICULO, PREUNI FROM dbo.STREMITOSDET
+                WHERE ORGANIZACION=@org AND PREF=@pref AND REMITO=@remito AND COD_CLIENTE=@cliente
+                """, cn, tx);
+            AddOrderKeyParameters(previous, pedido.Organizacion, prefijo!.Value, remito.Value, pedido.ClienteCodigo);
+            await using var rows = await previous.ExecuteReaderAsync(ct);
+            while (await rows.ReadAsync(ct))
+                if (!rows.IsDBNull(0) && !rows.IsDBNull(1))
+                    unchanged.Add((Convert.ToInt32(rows.GetValue(0)), Convert.ToDecimal(rows.GetValue(1))));
+        }
+        var items = pedido.Items.Where(i => !unchanged.Contains((i.ProductoCodigo, i.Precio))).ToArray();
+        if (items.Length == 0) return;
+        await using var cmd = new SqlCommand("""
+            SELECT a.CODART, a.PRECIO FROM dbo.VW_APP_ARTICULOS a
+            JOIN OPENJSON(@codigos) WITH (Codigo int '$') c ON c.Codigo=TRY_CONVERT(int,a.CODART)
+            WHERE a.ORGANIZACION=@org AND a.ESTADO='A' AND a.PRECIO IS NOT NULL
+            """, cn, tx);
+        cmd.Parameters.Add("@org", SqlDbType.Int).Value = pedido.Organizacion;
+        cmd.Parameters.Add("@codigos", SqlDbType.NVarChar, -1).Value =
+            System.Text.Json.JsonSerializer.Serialize(items.Select(i => i.ProductoCodigo).Distinct());
+        var prices = new Dictionary<int, decimal>();
+        await using (var rows = await cmd.ExecuteReaderAsync(ct))
+            while (await rows.ReadAsync(ct))
+                prices[Convert.ToInt32(rows.GetValue(0))] = Convert.ToDecimal(rows.GetValue(1));
+        var fraction = tenant.VariacionPrecioPct / 100m;
+        foreach (var item in items)
+        {
+            if (!prices.TryGetValue(item.ProductoCodigo, out var list))
+                throw new OrderPriceException($"El artículo {item.ProductoCodigo} no tiene un precio de lista activo. Sincronizá el catálogo.");
+            if (item.Precio == list) continue;
+            var min = list * (1 - fraction);
+            var max = list * (1 + fraction);
+            if (item.Precio < min || item.Precio > max || decimal.Round(item.Precio, 2) != item.Precio)
+                throw new OrderPriceException($"El precio del artículo {item.ProductoCodigo} está fuera del rango autorizado. Revisá el precio de lista vigente.");
+        }
+    }
+
     public async Task<PedidoResponse> SaveOrderAsync(PedidoRequest pedido, CancellationToken ct)
     {
         await using var cn = CreateConnection();
@@ -229,6 +271,7 @@ public sealed class SqlServerRepository(TenantContext tenant)
                 }
             }
 
+            await ValidateOrderPricesAsync(cn, tx, pedido, ct);
             await using var nextNumber = new SqlCommand("""
                 SELECT ISNULL(MAX(REMITO), 0) + 1
                 FROM dbo.STREMITOS WITH (UPDLOCK, HOLDLOCK)
@@ -403,6 +446,7 @@ public sealed class SqlServerRepository(TenantContext tenant)
                 return (status, null);
             }
 
+            await ValidateOrderPricesAsync(cn, tx, pedido, ct, prefijo, remito);
             await using var readDate = new SqlCommand("SELECT FECHA FROM dbo.STREMITOS WHERE ORGANIZACION=@org AND PREF=@pref AND REMITO=@remito AND COD_CLIENTE=@cliente", cn, tx);
             AddOrderKeyParameters(readDate, organizacion, prefijo, remito, clienteCodigo);
             var fecha = Convert.ToInt32(await readDate.ExecuteScalarAsync(ct));

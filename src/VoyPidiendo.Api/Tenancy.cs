@@ -18,6 +18,7 @@ public sealed class TenantContext
     public string ConnectionString { get; internal set; } = string.Empty;
     public IReadOnlyDictionary<string, bool> Funciones { get; internal set; } = new Dictionary<string, bool>();
     public bool PercepIibb { get; internal set; } = true;
+    public int VariacionPrecioPct { get; internal set; }
     public bool Subtotales { get; internal set; } = true;
 }
 
@@ -37,7 +38,7 @@ public sealed class TenantCatalog(IConfiguration configuration, IDataProtectionP
         await cn.OpenAsync(ct);
         await using var cmd = new SqlCommand("""
             SELECT TOP (1) e.ID_EMPRESA,e.CODIGO,e.NOMBRE,e.TITULO,ISNULL(e.SUBTITULO,''),ISNULL(e.LOGO_URL,''),
-                   e.COLOR_PRINCIPAL,e.COLOR_SECUNDARIO,e.CONEXION_CIFRADA,e.PERCEP_IIBB,e.SUBTOTALES
+                   e.COLOR_PRINCIPAL,e.COLOR_SECUNDARIO,e.CONEXION_CIFRADA,e.PERCEP_IIBB,e.SUBTOTALES,e.VARIACION_PRECIO_PCT
             FROM dbo.SA_EMPRESAS e
             WHERE e.HABILITADA=1
               AND (e.VENCIMIENTO IS NULL OR e.VENCIMIENTO>=CONVERT(date,GETDATE()))
@@ -68,7 +69,7 @@ public sealed class TenantCatalog(IConfiguration configuration, IDataProtectionP
             ColorSecundario = rd.GetString(7),
             ConnectionString = _protector.Unprotect(Encoding.UTF8.GetString((byte[])rd[8])),
             PercepIibb = rd.GetBoolean(9),
-            Subtotales = rd.GetBoolean(10)
+            Subtotales = rd.GetBoolean(10), VariacionPrecioPct = rd.GetInt32(11)
         };
         await rd.CloseAsync();
         await using var functions = new SqlCommand("SELECT FUNCION,HABILITADA FROM dbo.SA_FUNCIONES WHERE ID_EMPRESA=@id", cn);
@@ -93,8 +94,9 @@ public sealed class TenantCatalog(IConfiguration configuration, IDataProtectionP
         destination.ConnectionString = source.ConnectionString;
         destination.Funciones = source.Funciones;
         destination.PercepIibb = source.PercepIibb;
+        destination.VariacionPrecioPct = source.VariacionPrecioPct;
         destination.Subtotales = source.Subtotales;
     }
 }
 
-public sealed record TenantPublicConfig(string Codigo, string Nombre, string Titulo, string Subtitulo, string Logo, string ColorPrincipal, string ColorSecundario, IReadOnlyDictionary<string, bool> Funciones, bool PercepIibb, bool Subtotales);
+public sealed record TenantPublicConfig(string Codigo, string Nombre, string Titulo, string Subtitulo, string Logo, string ColorPrincipal, string ColorSecundario, IReadOnlyDictionary<string, bool> Funciones, bool PercepIibb, bool Subtotales, int VariacionPrecioPct);

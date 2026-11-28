@@ -329,7 +329,7 @@
     <h2>Editar artículo</h2>
     <label>Descripción<input id="editLineDescription" maxlength="255"></label>
     <label>Cantidad<input id="editLineQuantity" type="number" min="0.01" step="0.5" inputmode="decimal"></label>
-    <div class="edit-line-price"><span>Precio unitario</span><strong id="editLinePrice"></strong></div>
+    <div class="edit-line-price"><span>Precio unitario</span><strong id="editLinePrice"></strong><input id="editLinePriceInput" aria-label="Nuevo precio unitario" type="number" min="0" step="0.01" inputmode="decimal" hidden><small id="editLinePriceRange" hidden></small></div>
     <div class="app-dialog-actions"><button id="editLineCancel" class="secondary">Cancelar</button><button id="editLineSave">Guardar</button></div>
   </dialog>
   <div id="toast" class="toast" role="status"></div>

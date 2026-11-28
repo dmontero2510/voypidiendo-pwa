@@ -67,7 +67,7 @@ public sealed class CentralRepository(
         await using var cmd = new SqlCommand("""
             SELECT e.ID_EMPRESA,e.CODIGO,e.NOMBRE,e.TITULO,ISNULL(e.SUBTITULO,''),ISNULL(e.LOGO_URL,''),e.COLOR_PRINCIPAL,e.COLOR_SECUNDARIO,
               ISNULL((SELECT TOP(1)d.DOMINIO FROM dbo.SA_DOMINIOS d WHERE d.ID_EMPRESA=e.ID_EMPRESA AND d.HABILITADO=1 ORDER BY d.PRINCIPAL DESC,d.ID_DOMINIO),''),
-              ISNULL(e.CONEXION_REFERENCIA,''),CAST(CASE WHEN e.CONEXION_CIFRADA IS NULL THEN 0 ELSE 1 END AS bit),e.PERCEP_IIBB,e.SUBTOTALES,e.HABILITADA,e.VENCIMIENTO,e.ULTIMA_ACTIVIDAD
+              ISNULL(e.CONEXION_REFERENCIA,''),CAST(CASE WHEN e.CONEXION_CIFRADA IS NULL THEN 0 ELSE 1 END AS bit),e.PERCEP_IIBB,e.SUBTOTALES,e.HABILITADA,e.VENCIMIENTO,e.ULTIMA_ACTIVIDAD,e.VARIACION_PRECIO_PCT
             FROM dbo.SA_EMPRESAS e ORDER BY e.NOMBRE
             """, cn);
         var result = new List<EmpresaDto>();
@@ -75,7 +75,7 @@ public sealed class CentralRepository(
         while (await rd.ReadAsync(ct))
         {
             var id = rd.GetInt32(0);
-            result.Add(new(id, rd.GetString(1), rd.GetString(2), rd.GetString(3), rd.GetString(4), rd.GetString(5), rd.GetString(6), rd.GetString(7), rd.GetString(8), rd.GetString(9), rd.GetBoolean(10), rd.GetBoolean(11), rd.GetBoolean(12), rd.GetBoolean(13), rd.IsDBNull(14) ? null : rd.GetDateTime(14), rd.IsDBNull(15) ? null : rd.GetDateTime(15), functions.GetValueOrDefault(id) ?? new Dictionary<string, bool>()));
+            result.Add(new(id, rd.GetString(1), rd.GetString(2), rd.GetString(3), rd.GetString(4), rd.GetString(5), rd.GetString(6), rd.GetString(7), rd.GetString(8), rd.GetString(9), rd.GetBoolean(10), rd.GetBoolean(11), rd.GetBoolean(12), rd.GetInt32(16), rd.GetBoolean(13), rd.IsDBNull(14) ? null : rd.GetDateTime(14), rd.IsDBNull(15) ? null : rd.GetDateTime(15), functions.GetValueOrDefault(id) ?? new Dictionary<string, bool>()));
         }
         return result;
     }
@@ -103,11 +103,11 @@ public sealed class CentralRepository(
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         var encrypted = string.IsNullOrWhiteSpace(request.Conexion) ? null : Encoding.UTF8.GetBytes(_protector.Protect(request.Conexion.Trim()));
         var sql = request.Id is null ? """
-            INSERT dbo.SA_EMPRESAS(CODIGO,NOMBRE,TITULO,SUBTITULO,LOGO_URL,COLOR_PRINCIPAL,COLOR_SECUNDARIO,CONEXION_CIFRADA,CONEXION_REFERENCIA,PERCEP_IIBB,SUBTOTALES,HABILITADA,VENCIMIENTO)
-            OUTPUT INSERTED.ID_EMPRESA VALUES(@codigo,@nombre,@titulo,@subtitulo,@logo,@color1,@color2,@conexion,@referencia,@percep,@subtotales,@habilitada,@vencimiento)
+            INSERT dbo.SA_EMPRESAS(CODIGO,NOMBRE,TITULO,SUBTITULO,LOGO_URL,COLOR_PRINCIPAL,COLOR_SECUNDARIO,CONEXION_CIFRADA,CONEXION_REFERENCIA,PERCEP_IIBB,SUBTOTALES,VARIACION_PRECIO_PCT,HABILITADA,VENCIMIENTO)
+            OUTPUT INSERTED.ID_EMPRESA VALUES(@codigo,@nombre,@titulo,@subtitulo,@logo,@color1,@color2,@conexion,@referencia,@percep,@subtotales,@variacion,@habilitada,@vencimiento)
             """ : """
             UPDATE dbo.SA_EMPRESAS SET CODIGO=@codigo,NOMBRE=@nombre,TITULO=@titulo,SUBTITULO=@subtitulo,LOGO_URL=@logo,COLOR_PRINCIPAL=@color1,COLOR_SECUNDARIO=@color2,
-              CONEXION_CIFRADA=COALESCE(@conexion,CONEXION_CIFRADA),CONEXION_REFERENCIA=@referencia,PERCEP_IIBB=@percep,SUBTOTALES=@subtotales,HABILITADA=@habilitada,VENCIMIENTO=@vencimiento
+              CONEXION_CIFRADA=COALESCE(@conexion,CONEXION_CIFRADA),CONEXION_REFERENCIA=@referencia,PERCEP_IIBB=@percep,SUBTOTALES=@subtotales,VARIACION_PRECIO_PCT=@variacion,HABILITADA=@habilitada,VENCIMIENTO=@vencimiento
             OUTPUT INSERTED.ID_EMPRESA WHERE ID_EMPRESA=@id
             """;
         await using var cmd = new SqlCommand(sql, cn, tx);
@@ -133,6 +133,7 @@ public sealed class CentralRepository(
         cmd.Parameters.Add("@conexion", SqlDbType.VarBinary, -1).Value = (object?)encrypted ?? DBNull.Value;
         cmd.Parameters.Add("@referencia", SqlDbType.VarChar, 150).Value = (object?)r.ConexionReferencia?.Trim() ?? DBNull.Value;
         cmd.Parameters.Add("@percep", SqlDbType.Bit).Value = r.PercepIibb;
+        cmd.Parameters.Add("@variacion", SqlDbType.Int).Value = r.VariacionPrecioPct;
         cmd.Parameters.Add("@subtotales", SqlDbType.Bit).Value = r.Subtotales;
         cmd.Parameters.Add("@habilitada", SqlDbType.Bit).Value = r.Habilitada;
         cmd.Parameters.Add("@vencimiento", SqlDbType.Date).Value = (object?)r.Vencimiento?.Date ?? DBNull.Value;

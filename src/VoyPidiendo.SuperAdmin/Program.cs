@@ -48,6 +48,7 @@ app.MapGet("/api/empresas", async (CentralRepository db, CancellationToken ct) =
 app.MapPost("/api/empresas", async (EmpresaRequest request, CentralRepository db, CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(request.Codigo) || string.IsNullOrWhiteSpace(request.Nombre) || string.IsNullOrWhiteSpace(request.Titulo)) return Results.BadRequest(new { mensaje = "Complete código, nombre y título." });
+    if (request.VariacionPrecioPct is < 0 or > 100) return Results.BadRequest(new { mensaje = "Ingrese un porcentaje entero entre 0 y 100." });
     return Results.Ok(new { id = await db.SaveCompanyAsync(request, ct) });
 }).RequireAuthorization();
 app.MapPost("/api/empresas/{id:int}/probar-conexion", async (int id, CentralRepository db, CancellationToken ct) => { await db.TestConnectionAsync(id, ct); return Results.Ok(new { mensaje = "Conexión correcta." }); }).RequireAuthorization();
