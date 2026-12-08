@@ -194,6 +194,8 @@ public sealed class SqlServerRepository(TenantContext tenant)
 
     private async Task ValidateOrderPricesAsync(SqlConnection cn, SqlTransaction tx, PedidoRequest pedido, CancellationToken ct, int? prefijo = null, int? remito = null)
     {
+        if (tenant.VariacionPrecioPct <= 0 || !tenant.Funciones.TryGetValue("ModificarPrecios", out var enabled) || !enabled) return;
+
         var unchanged = new HashSet<(int, decimal)>();
         if (remito.HasValue)
         {

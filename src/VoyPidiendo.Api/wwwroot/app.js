@@ -176,7 +176,7 @@ function editCartLine(index){
   const line=state.cart[index];if(!line)return;
   const dialog=$('editLineDialog'),description=$('editLineDescription'),quantity=$('editLineQuantity'),input=$('editLinePriceInput');
   const pct=Number(tenantConfig?.variacionPrecioPct)||0,list=line.product.precioLista??(state.editingOrder?undefined:line.product.precio);
-  const editable=pct>0&&Number.isFinite(list),initial=String(line.product.precio);
+  const editable=Object.entries(tenantConfig?.funciones||{}).some(([key,value])=>key.toLowerCase()==='modificarprecios'&&value===true)&&pct>0&&Number.isFinite(list),initial=String(line.product.precio);
   const min=Math.ceil(list*(100-pct)-1e-8)/100,max=Math.floor(list*(100+pct)+1e-8)/100;
   description.value=line.product.descripcion;quantity.value=String(line.quantity);
   $('editLinePrice').textContent=money.format(line.product.precio);$('editLinePrice').hidden=editable;
