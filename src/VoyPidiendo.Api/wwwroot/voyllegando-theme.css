@@ -59,6 +59,8 @@ input:disabled, select:disabled { background: #eef1f4; color: #737886; cursor: n
 .visit-panel strong, .visit-panel small { display: block; margin-top: 5px; }
 .visit-panel small { color: var(--vp-muted); }
 .visit-actions { display: flex; gap: 9px; }
+.visit-order-links { display: grid; gap: 6px; align-self: stretch; }
+.visit-order-links .visit-unsent { justify-self: end; color: #a51125; border: 1px solid #e7a8b1; background: #fff0f2; padding: 6px 10px; font-weight: 800; }
 .session-actions { display: flex; gap: 9px; }
 .client-location-tools { display: grid; grid-template-columns: minmax(280px,1fr) minmax(300px,1fr); gap: 16px; align-items: end; margin: 16px 0; }
 .location-coordinates { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }

@@ -214,10 +214,12 @@ app.MapPut("/api/clientes/ubicaciones", async (ClienteUbicacionRequest request, 
 app.MapGet("/api/sync", async (SqlServerRepository db, CancellationToken ct) =>
     Results.Ok(await db.GetSyncDataAsync(ct))).RequireAuthorization();
 
-app.MapGet("/api/pedidos/consulta", async (int? desde, int? hasta, string? vendedor, string? cliente, string? zona, int? pagina, int? tamanoPagina, ClaimsPrincipal user, SqlServerRepository db, CancellationToken ct) =>
+app.MapGet("/api/pedidos/consulta", async (int? desde, int? hasta, string? vendedor, string? cliente, string? zona, int? pagina, int? tamanoPagina, bool? soloEnEdicion, ClaimsPrincipal user, SqlServerRepository db, CancellationToken ct) =>
 {
+    if (soloEnEdicion == true && !user.IsInRole("V")) return Results.Forbid();
     if (user.IsInRole("V")) vendedor = user.FindFirstValue("usuario");
-    return Results.Ok(await db.GetOrdersAsync(desde, hasta, vendedor, cliente, zona, pagina ?? 1, tamanoPagina ?? 10, ct));
+    if (soloEnEdicion == true && string.IsNullOrWhiteSpace(vendedor)) return Results.Forbid();
+    return Results.Ok(await db.GetOrdersAsync(desde, hasta, vendedor, cliente, zona, pagina ?? 1, tamanoPagina ?? 10, ct, soloEnEdicion == true));
 }).RequireAuthorization(policy => policy.RequireRole("A", "P", "Q", "V"));
 
 app.MapGet("/api/pedidos/zonas", async (SqlServerRepository db, CancellationToken ct) => Results.Ok(await db.GetZonesAsync(ct)))

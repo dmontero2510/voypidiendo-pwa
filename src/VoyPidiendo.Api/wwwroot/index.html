@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="styles.css?v=4">
   <link rel="stylesheet" href="search-results.css?v=4">
   <link rel="stylesheet" href="admin.css?v=13">
-  <link rel="stylesheet" href="voyllegando-theme.css?v=11">
+  <link rel="stylesheet" href="voyllegando-theme.css?v=12">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
@@ -128,8 +128,8 @@
     </section>
 
     <section id="adminOrders" class="card" hidden>
-      <div class="section-title"><h2>Consulta de pedidos</h2><button class="secondary backAdmin">← Volver</button></div>
-      <div class="filters">
+      <div class="section-title"><h2 id="ordersTitle">Consulta de pedidos</h2><button class="secondary backAdmin">← Volver</button></div>
+      <div class="filters" id="ordersFilters">
         <label>Desde<input id="ordersFrom" type="date"></label>
         <label>Hasta<input id="ordersTo" type="date"></label>
         <label data-feature="Zona">Zona<select id="ordersZone"><option value="">Todas</option></select></label>
@@ -254,7 +254,7 @@
     <div id="sellerOrder" hidden>
     <section class="card visit-panel">
       <div><span class="label">PEDIDOS / VISITA</span><strong id="visitStatus">Listo para comenzar</strong><small id="visitTime"></small></div>
-      <div class="visit-actions"><button id="sellerOrders" class="secondary">Mis pedidos</button><button id="visitArrival">Comenzar pedido</button><button id="visitDeparture" class="finish-visit" hidden>Finalizar pedidos / visita</button></div>
+      <div class="visit-actions"><div class="visit-order-links"><button id="sellerUnsentOrders" class="secondary visit-unsent" hidden>Pedidos sin enviar</button><button id="sellerOrders" class="secondary">Mis pedidos</button></div><button id="visitArrival">Comenzar pedido</button><button id="visitDeparture" class="finish-visit" hidden>Finalizar pedidos / visita</button></div>
     </section>
     <section id="orderHeader" class="card order-header" hidden>
       <div class="client-search-block">
@@ -344,6 +344,6 @@
   <div id="toast" class="toast" role="status"></div>
   <div id="queryBusy" class="query-busy" hidden><div class="query-busy-box"><span class="query-spinner"></span><strong>Ejecutando consulta…</strong><small>Espere, puede demorar unos segundos.</small></div></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=56"></script>
+  <script src="app.js?v=57"></script>
 </body>
 </html>

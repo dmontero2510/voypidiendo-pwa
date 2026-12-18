@@ -614,7 +614,7 @@ public sealed class SqlServerRepository(TenantContext tenant)
         cmd.Parameters.Add("@cliente", SqlDbType.Int).Value = clienteCodigo;
     }
 
-    public async Task<PedidoConsultaResponse> GetOrdersAsync(int? desde, int? hasta, string? vendedor, string? cliente, string? zona, int pagina, int tamanoPagina, CancellationToken ct)
+    public async Task<PedidoConsultaResponse> GetOrdersAsync(int? desde, int? hasta, string? vendedor, string? cliente, string? zona, int pagina, int tamanoPagina, CancellationToken ct, bool soloEnEdicion = false)
     {
         pagina = Math.Max(1, pagina);
         tamanoPagina = tamanoPagina is 10 or 25 or 50 ? tamanoPagina : 10;
@@ -649,6 +649,7 @@ public sealed class SqlServerRepository(TenantContext tenant)
                       AND sd.REMITO = r.REMITO AND sd.COD_CLIENTE = r.COD_CLIENTE
                 ) d
                 WHERE r.PREF IN (8, 18)
+                  AND (@soloEnEdicion=0 OR (r.ESTADO='X' AND ISNULL(d.FACTURA,'')=''))
                   AND (@desde IS NULL OR r.FECHA >= @desde)
                   AND (@hasta IS NULL OR r.FECHA <= @hasta)
                   AND (@vendedor IS NULL OR r.PED_USR = @vendedor)
@@ -666,6 +667,7 @@ public sealed class SqlServerRepository(TenantContext tenant)
         cmd.Parameters.Add("@vendedor", SqlDbType.VarChar, 50).Value = string.IsNullOrWhiteSpace(vendedor) ? DBNull.Value : vendedor.Trim();
         cmd.Parameters.Add("@cliente", SqlDbType.VarChar, 100).Value = string.IsNullOrWhiteSpace(cliente) ? DBNull.Value : cliente.Trim();
         cmd.Parameters.Add("@zona", SqlDbType.VarChar, 100).Value = string.IsNullOrWhiteSpace(zona) ? DBNull.Value : zona.Trim();
+        cmd.Parameters.Add("@soloEnEdicion", SqlDbType.Bit).Value = soloEnEdicion;
         cmd.Parameters.Add("@desdeFila", SqlDbType.Int).Value = desdeFila;
         cmd.Parameters.Add("@hastaFila", SqlDbType.Int).Value = hastaFila;
         await using var rd = await cmd.ExecuteReaderAsync(ct);
